@@ -98,6 +98,18 @@ The client (`src/analytics.ts`) beacons `pageview`, `select_country`, `select_do
 
 `GET /api/stats` returns live aggregates; `npm run stats` prints a CLI report. Prefer a hosted product? Set `VITE_ANALYTICS_ENDPOINT` and skip the server. If the site serves EU visitors, remember an analytics/privacy notice — IP addresses are personal data under GDPR.
 
+## Deploying to passportmapped.com (Cloudflare Workers)
+
+The site runs as one Cloudflare Worker with [static assets](https://developers.cloudflare.com/workers/static-assets/): `dist/` is served from Cloudflare's edge, and `worker/index.ts` handles only `/api/*`, recording analytics in the D1 database `passportmap-analytics` (schema in `migrations/`). Everything is configured in `wrangler.jsonc`, including the `passportmapped.com` and `www.` custom domains, whose DNS records and certificates Wrangler creates on deploy.
+
+**Continuous deploys (recommended):** Cloudflare dashboard → Workers & Pages → Create → Import a repository → `guccamole/passportmap`. Build command `npm run build`, deploy command `npx wrangler deploy`, production branch `main`. Every push to `main` (including the monthly data-refresh commit) redeploys.
+
+**Manual deploy:** `npx wrangler login && npm run cf:deploy` (builds, applies D1 migrations, deploys).
+
+**Analytics stats:** set a secret once with `npx wrangler secret put STATS_TOKEN` (or in the dashboard under the Worker's Settings → Variables and Secrets), then `curl -H "Authorization: Bearer $TOKEN" https://passportmapped.com/api/stats`. Raw events: `npx wrangler d1 execute passportmap-analytics --remote --command "SELECT * FROM events ORDER BY id DESC LIMIT 50"`.
+
+`npm run cf:dev` runs the Worker locally (local D1; apply the schema first with `npx wrangler d1 migrations apply passportmap-analytics --local`).
+
 ## Honest-data policy
 
 Every access file carries its provenance. Seeded demo files are `source: "seed", approximate: true` and trigger the in-app warning banner; scraped files are `source: "wikipedia"` with URL + timestamp shown in the sidebar. The seeder refuses to overwrite scraped data.

@@ -3,3 +3,5 @@ dist/
 data/analytics/
 *.local
 .env
+.wrangler/
+.dev.vars
